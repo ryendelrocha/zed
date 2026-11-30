@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Updates this fork from GitHub, builds it in release mode and installs it as
+# "/Applications/Zed Dev.app", next to the official Zed. macOS only.
+#
+# First time on a new Mac:
+#   git clone https://github.com/ryendelrocha/zed.git && cd zed && script/update-zed-dev
+# Every update after that, from the clone:
+#   script/update-zed-dev
+#
+# Needs Rust (https://rustup.rs) and Xcode or the Command Line Tools
+# (`xcode-select --install`). Quit Zed Dev before running it.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+destination="/Applications/Zed Dev.app"
+
+if [[ -f "$HOME/.cargo/env" ]]; then
+    source "$HOME/.cargo/env"
+fi
+if ! command -v cargo > /dev/null; then
+    echo "Rust is missing: install it from https://rustup.rs, then run this again." >&2
+    exit 1
+fi
+
+# A broken or incompatible Xcode makes every git and cargo call fail; the
+# Command Line Tools are enough, because the Metal shaders compile at runtime.
+if ! xcrun --find clang > /dev/null 2>&1 && [[ -d /Library/Developer/CommandLineTools ]]; then
+    export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+fi
+
+export CARGO_INCREMENTAL=0
+export ZED_RELEASE_CHANNEL=dev
+export ZED_BUNDLE=true
+export CARGO_BUNDLE_SKIP_BUILD=true
+export MACOSX_DEPLOYMENT_TARGET=12.0
+export CXXFLAGS="-stdlib=libc++"
+
+cd "$repo"
+
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "This clone has local changes; commit or discard them first." >&2
+    exit 1
+fi
+echo "Updating from GitHub"
+git pull --ff-only
+
+free_gb=$(df -g . | awk 'NR==2 {print $4}')
+if (( free_gb < 30 )); then
+    echo "Only ${free_gb} GB free; a release build needs about 30 GB. Free space first." >&2
+    exit 1
+fi
+
+if [[ "$(cargo -q bundle --help 2>&1 | head -n 1)" != "cargo-bundle v0.6.1-zed" ]]; then
+    echo "Installing Zed's cargo-bundle"
+    cargo install cargo-bundle --git https://github.com/zed-industries/cargo-bundle.git --branch zed-deploy
+fi
+
+echo "Building zed and cli (release); the first build takes a while"
+cargo build --release -p zed -p cli -p gpui_platform --features gpui_platform/runtime_shaders
+
+echo "Creating the bundle"
+cd crates/zed
+cp Cargo.toml Cargo.toml.install-backup
+trap 'mv -f "$repo/crates/zed/Cargo.toml.install-backup" "$repo/crates/zed/Cargo.toml"' EXIT
+sed -i '' "s/package.metadata.bundle-dev/package.metadata.bundle/" Cargo.toml
+app_path=$(cargo bundle --release --select-workspace-root | xargs)
+mv -f Cargo.toml.install-backup Cargo.toml
+trap - EXIT
+cd "$repo"
+
+# The app expects the CLI next to its binary, as in the official bundle.
+cp target/release/cli "${app_path}/Contents/MacOS/cli"
+if [[ -f crates/zed/resources/Document.icns ]]; then
+    cp crates/zed/resources/Document.icns "${app_path}/Contents/Resources/Document.icns"
+fi
+
+echo "Signing for local use (ad hoc)"
+codesign --force --deep --sign - "${app_path}"
+
+if pgrep -f "${destination}/Contents/MacOS/zed" > /dev/null; then
+    echo "Zed Dev is running: quit it, then run this script again to install." >&2
+    echo "The new bundle is at ${app_path}." >&2
+    exit 1
+fi
+
+rm -rf "${destination}"
+cp -R "${app_path}" "${destination}"
+echo "Installed ${destination} ($(git rev-parse --short HEAD))"
