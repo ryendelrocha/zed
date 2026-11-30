@@ -427,7 +427,7 @@ impl ThreadView {
             .id(card_id.clone())
             .debug_selector({
                 let card_id = card_id.clone();
-                move || card_id.clone()
+                move || card_id
             })
             .p_2()
             .gap_1p5()

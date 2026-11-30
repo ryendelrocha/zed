@@ -2868,30 +2868,31 @@ mod tests {
         assert!(host.summary_requests.borrow().is_empty());
 
         let statuses = status_of(&registry, orchestrator, cx).await;
-        let requests = host.summary_requests.borrow();
-        assert_eq!(requests.len(), 1, "three human turns make one summary");
-        assert_eq!(requests[0].child, child);
-        assert_eq!(requests[0].turns, 3);
-        assert_eq!(requests[0].from_entry, 3);
-        assert_eq!(requests[0].orchestrator_entries, vec![5]);
-        assert_eq!(requests[0].max_chars, DEFAULT_HUMAN_SUMMARY_MAX_CHARS);
+        {
+            let requests = host.summary_requests.borrow();
+            assert_eq!(requests.len(), 1, "three human turns make one summary");
+            assert_eq!(requests[0].child, child);
+            assert_eq!(requests[0].turns, 3);
+            assert_eq!(requests[0].from_entry, 3);
+            assert_eq!(requests[0].orchestrator_entries, vec![5]);
+            assert_eq!(requests[0].max_chars, DEFAULT_HUMAN_SUMMARY_MAX_CHARS);
 
-        let interventions = &statuses[0].human_interventions;
-        assert_eq!(interventions.len(), 1);
-        assert_eq!(interventions[0].turns, 3);
-        assert!(
-            interventions[0]
-                .summary
-                .contains("switched the child to tabs")
-        );
-        assert_eq!(
-            log_entries(directory.path(), orchestrator, child).last(),
-            Some(&(
-                LogDirection::HumanIntervention,
-                interventions[0].summary.clone()
-            ))
-        );
-        drop(requests);
+            let interventions = &statuses[0].human_interventions;
+            assert_eq!(interventions.len(), 1);
+            assert_eq!(interventions[0].turns, 3);
+            assert!(
+                interventions[0]
+                    .summary
+                    .contains("switched the child to tabs")
+            );
+            assert_eq!(
+                log_entries(directory.path(), orchestrator, child).last(),
+                Some(&(
+                    LogDirection::HumanIntervention,
+                    interventions[0].summary.clone()
+                ))
+            );
+        }
 
         // Returned once, and a later call does not summarize again.
         let again = status_of(&registry, orchestrator, cx).await;
@@ -3052,16 +3053,17 @@ mod tests {
 
         // The receiver gets it as a new message with the sibling prefix, and
         // nobody else gets anything.
-        let delivered = host.delivered.borrow();
-        assert_eq!(delivered.len(), 1);
-        assert_eq!(delivered[0].0, second);
-        assert!(
-            delivered[0].1.starts_with("[from sibling api] which file?"),
-            "{}",
-            delivered[0].1
-        );
-        assert!(delivered[0].1.contains(&first.to_key_string()));
-        drop(delivered);
+        {
+            let delivered = host.delivered.borrow();
+            assert_eq!(delivered.len(), 1);
+            assert_eq!(delivered[0].0, second);
+            assert!(
+                delivered[0].1.starts_with("[from sibling api] which file?"),
+                "{}",
+                delivered[0].1
+            );
+            assert!(delivered[0].1.contains(&first.to_key_string()));
+        }
         assert_eq!(
             *host.senders.borrow(),
             vec![MessageSender {

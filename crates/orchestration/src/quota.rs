@@ -567,12 +567,13 @@ mod tests {
             .unwrap()
             .to_string();
         let run = || {
-            std::process::Command::new("sh")
-                .arg("-c")
-                .arg(&command)
-                .stdin(std::process::Stdio::null())
-                .output()
-                .unwrap()
+            futures::executor::block_on(
+                util::command::new_command("sh")
+                    .arg("-c")
+                    .arg(&command)
+                    .output(),
+            )
+            .unwrap()
         };
         assert_eq!(run().status.code(), Some(0));
         assert_eq!(run().status.code(), Some(0));

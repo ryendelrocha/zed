@@ -918,16 +918,14 @@ fn human_turn_transcript(thread: &AcpThread, request: &HumanSummaryRequest, cx: 
                 } else {
                     "Human"
                 };
-                (speaker, message.content.to_markdown(cx).to_string())
+                (speaker, message.content.to_markdown(cx))
             }
             AgentThreadEntry::AssistantMessage(message) if !message.is_subagent_output => {
                 let text = message
                     .chunks
                     .iter()
                     .filter_map(|chunk| match chunk {
-                        AssistantMessageChunk::Message { block, .. } => {
-                            Some(block.to_markdown(cx).to_string())
-                        }
+                        AssistantMessageChunk::Message { block, .. } => Some(block.to_markdown(cx)),
                         AssistantMessageChunk::Thought { .. } => None,
                     })
                     .collect::<Vec<_>>()

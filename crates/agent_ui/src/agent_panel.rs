@@ -15882,9 +15882,7 @@ mod tests {
                             .entries()
                             .iter()
                             .find_map(|entry| match entry {
-                                acp_thread::AgentThreadEntry::ToolCall(call) => {
-                                    Some(call.status().clone())
-                                }
+                                acp_thread::AgentThreadEntry::ToolCall(call) => Some(call.status()),
                                 _ => None,
                             })
                     {
@@ -15907,7 +15905,7 @@ mod tests {
                     .entries()
                     .iter()
                     .find_map(|entry| match entry {
-                        acp_thread::AgentThreadEntry::ToolCall(call) => Some(call.status().clone()),
+                        acp_thread::AgentThreadEntry::ToolCall(call) => Some(call.status()),
                         _ => None,
                     })
                     .expect("the child should have a tool call")
@@ -17636,7 +17634,7 @@ mod tests {
                     .iter()
                     .filter_map(|entry| match entry {
                         acp_thread::AgentThreadEntry::UserMessage(message) => {
-                            Some(message.content.to_markdown(cx).to_string())
+                            Some(message.content.to_markdown(cx))
                         }
                         _ => None,
                     })

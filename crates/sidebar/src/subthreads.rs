@@ -156,7 +156,7 @@ pub(crate) fn select_visible_subthreads(
     mut subthreads: Vec<SubthreadInfo>,
     count: usize,
 ) -> VisibleSubthreads {
-    subthreads.sort_by(|a, b| b.last_message_at.cmp(&a.last_message_at));
+    subthreads.sort_by_key(|subthread| std::cmp::Reverse(subthread.last_message_at));
     let hidden = subthreads.len().saturating_sub(count);
     subthreads.truncate(count);
     VisibleSubthreads {
